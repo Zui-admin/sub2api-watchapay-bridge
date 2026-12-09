@@ -1,0 +1,52 @@
+services:
+  watchapay-bridge:
+    build:
+      context: .
+      args:
+        # 可选：国内服务器构建加速镜像源，留空则使用官方 PyPI
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+    image: sub2api-watchapay-bridge:latest
+    container_name: ${BRIDGE_CONTAINER:-sub2api-watchapay-bridge}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BRIDGE_DATABASE: /data/bridge.sqlite3
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 192m
+    cpus: 0.75
+    pids_limit: 64
+    networks:
+      sub2:
+        aliases:
+          - watchapay-bridge
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  sub2:
+    external: true
+    # 请修改为您宿主机上 sub2api 实际所在的 Docker 网络名
+    # 可通过 `docker inspect sub2api --format '{{json .NetworkSettings.Networks}}'` 查看
+    name: ${SUB2_DOCKER_NETWORK:-sub2api_default}

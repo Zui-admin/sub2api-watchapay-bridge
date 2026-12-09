@@ -1,0 +1,33 @@
+# Environment & secrets (NEVER commit!)
+.env
+.env.*
+!.env.example
+
+# Runtime data & SQLite databases
+data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local offline wheels & backups
+wheelhouse/
+*.bak
+*.tmp
+sandbox-order.txt
+
+# IDE & OS metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

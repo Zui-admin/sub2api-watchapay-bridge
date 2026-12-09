@@ -1,0 +1,15 @@
+.git
+.github
+.env
+.env.*
+.venv
+data
+docs
+scripts
+tests
+__pycache__
+*.pyc
+*.pyo
+*.sqlite3*
+*.md
+LICENSE
