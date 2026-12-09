@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.3] - 2026-12-09
+
+One-click interactive installer (`install.sh`) and AI Agent full-hosting mode (`AGENT.md` + `scripts/watchapay_bootstrap.py`).
+
+### Added
+- **One-Click Interactive Installer (`install.sh`)**:
+  - Auto-detects host Sub2API container, PostgreSQL container, credentials, and Docker network.
+  - Auto-generates strong internal secrets (`SUB2_DSN` read-only password, EasyPay `PKEY`, `ADMIN_TOKEN`).
+  - Supports three WatchaPay onboarding flows: temporary Agent credential auto-provisioning, manual API key entry, or "deploy base stack first, add merchant credentials later".
+  - Built-in SMTP preset wizard (QQ / 163 / Gmail / Custom) with automatic `--test-mail` verification and Sub2API EasyPay provider registration.
+- **WatchaPay Official Agent Auto-Provisioning CLI (`scripts/watchapay_bootstrap.py`)**:
+  - Implements `https://pay.watcha.cn/agent.md` console APIs using temporary Agent credentials (in-memory only, never persisted or echoed).
+  - Auto-creates/reuses Plan B fixed-tier Quota SKUs, syncs public `application_url`, silently mints runtime Server API Keys directly into `.env`, outputs Alipay configuration links, and verifies `active` states via `--sync-only`.
+  - Enforces explicit `--activate-live` confirmation before enabling live environment.
+- **AI Agent Hosting Playbook (`AGENT.md`)**: Drop-in protocol & 1-sentence prompt for Claude Code / Cursor / Codex / Antigravity / OpenCode to autonomously deploy and verify the bridge.
+- Added 3 offline unit tests for `watchapay_bootstrap.py` (51 tests total) and added `bash -n install.sh` to GitHub Actions CI.
+
+### Docs & Visuals
+- Updated Quick Start Sub2API recommended baseline to **v0.2.28+** (backward-compatible with **v0.2.25+**).
+- Updated hero banner version label to `v2.0.3`.
+
 ## [2.0.2] - 2026-12-09
 
 Code audit hardening, subtle concurrency race fix, CI Node 24 upgrade, and visual polish.

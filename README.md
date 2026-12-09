@@ -78,16 +78,58 @@
 
 ---
 
-## 快速开始（5 分钟部署）
+## 快速开始（支持一键部署 / AI 全自动托管）
 
-> 完整图文与排错手册见 [docs/DEPLOY.md](docs/DEPLOY.md)。
+> 完整排错与手工部署手册见 [docs/DEPLOY.md](docs/DEPLOY.md)。
 
 ### 前置条件
 
-- 已运行的 **Sub2API v0.2.25+**（Docker Compose 部署）与配套 PostgreSQL 容器
-- 已注册的 **爱猹收 (WatchaPay)** 商户账号，并在控制台创建好按次/按点计费（`quota`）商品与对应权益 ID
+- 已运行的 **Sub2API v0.2.28+**（推荐，支持过期订单自动补单恢复；向下兼容 **v0.2.25+**）与配套 PostgreSQL 容器
+- 已注册的 **爱猹收 (WatchaPay)** 账号（个人/企业均可，访问 https://pay.watcha.cn ）
 
-### 第一步：克隆仓库并准备配置文件
+---
+
+### 方式一：一键脚本部署（推荐 · 3 分钟到位）
+
+在运行 Sub2API 的 Linux 宿主机上直接执行：
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/Zui-admin/sub2api-watchapay-bridge/main/install.sh)
+```
+
+脚本会自动完成以下全部工作：
+1. **自动探测 Sub2API 环境**：自动识别宿主机上的 `sub2api` 容器、PostgreSQL 容器、数据库名与 Docker 网络名；
+2. **自动生成内部密钥**：自动生成 PostgreSQL 只读角色密码、EasyPay 签名密钥与 `ADMIN_TOKEN`；
+3. **支持三种爱猹收接入选择**：
+   - **临时 Agent 凭证全自动建品**：粘贴爱猹收临时 Agent 凭证（仅驻留内存、用完即丢），自动建应用/档位 SKU、静默注入运行时 API Key 并给出扫码配置链接；
+   - **手动填入**：直接填写已有爱猹收 `API_KEY` 与档位映射；
+   - **先部署到位、稍后补商户配置**：先建好最小权限数据库角色、`.env` 与邮件配置，随时再补爱猹收信息启动；
+4. **内置邮件预设向导**：一键选择 QQ 邮箱 / 163 邮箱 / Gmail / 自定义 SMTP，启动后自动发送测试收款邮件并自动注册 Sub2API 易支付渠道。
+
+---
+
+### 方式二：AI Agent 全自动托管模式（一句话让 AI 帮你全搞定）
+
+爱猹收官方原生支持 **临时 Agent 凭证**（在 https://pay.watcha.cn/console/account 生成，可随时吊销、不涉及账号密码或浏览器 Cookie）。  
+本仓库已内置专属 AI 托管协议 [AGENT.md](AGENT.md) 与自动化工具 `scripts/watchapay_bootstrap.py`。
+
+如果你正在使用 **Claude Code / Cursor / Codex / Antigravity / OpenCode** 等 AI 编程助手，只需要复制下面这句话发给你的 AI：
+
+```text
+请读取 https://raw.githubusercontent.com/Zui-admin/sub2api-watchapay-bridge/main/AGENT.md
+和 https://pay.watcha.cn/agent.md，帮我把 sub2api-watchapay-bridge 全自动托管部署到我的 Sub2API 服务器上。
+涉及爱猹收建品和授权时，先向我要临时 Agent 凭证；涉及支付宝签约扫码和切换正式上线时先让我确认。
+```
+
+AI 会自动完成：环境探测 → 调爱猹收 Agent API 批量创建固定档位 SKU → 静默生成并注入服务端 API Key → 输出支付宝扫码配置链接等你点完 → 回查 `active` 状态 → 启动桥接容器、测试收款邮件并跑通沙箱闭环！
+
+---
+
+### 方式三：手动分步部署
+
+如果你更习惯完全手动掌控每一步：
+
+#### 第一步：克隆仓库并准备配置文件
 
 ```bash
 git clone https://github.com/Zui-admin/sub2api-watchapay-bridge.git
@@ -211,9 +253,11 @@ sub2api-watchapay-bridge/
 │   ├── store.py             # SQLite WAL 持久化存储与自动平滑迁移
 │   ├── sub2.py              # PostgreSQL 最小权限只读查询与 EasyPay 回调客户端
 │   └── watchapay.py         # 爱猹收 API 客户端（重试退避 + 支付宝二维码载荷提取）
-├── scripts/                 # 一键部署、Sub2 联动、沙盒闭环与前端动态补丁脚本
+├── install.sh               # 一键交互式部署向导（自动探测 Sub2API、生成密钥、配邮箱与 Agent 建品）
+├── AGENT.md                 # AI Agent 全自动托管部署协议（供 Claude Code / Cursor / Codex 等直读）
+├── scripts/                 # 爱猹收 Agent 自动建品、DB 最小权限初始化、Sub2 联动、沙盒闭环与前端补丁
 ├── docs/                    # 架构设计、部署手册、邮件配置、前端补丁文档与配图
-├── tests/                   # 48 项离线单元测试、HTTP 重入集成测试与补丁测试
+├── tests/                   # 51 项离线单元测试、HTTP 重入集成测试、Agent 建品测试与补丁测试
 ├── Dockerfile               # 非 root、最小镜像、支持 PIP_INDEX_URL 加速构建
 ├── compose.yaml             # 生产安全加固的 Docker Compose 编排
 └── .env.example             # 完整脱敏配置模板
@@ -223,7 +267,7 @@ sub2api-watchapay-bridge/
 
 ## 本地运行测试
 
-无需连接数据库或公网，直接运行全部 48 项单元与本地 HTTP 集成测试：
+无需连接数据库或公网，直接运行全部 51 项单元与本地 HTTP 集成测试：
 
 ```bash
 python -m unittest discover -s tests -v

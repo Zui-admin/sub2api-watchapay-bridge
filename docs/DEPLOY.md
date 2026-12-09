@@ -1,6 +1,10 @@
 # 生产部署与沙箱验收指南
 
-本文档提供从零搭建 **Sub2API + 爱猹收 (WatchaPay) + 异步管理员邮件通知** 的完整步骤。
+本文档提供 **Sub2API（推荐 v0.2.28+，向下兼容 v0.2.25+）+ 爱猹收 (WatchaPay) + 异步管理员邮件通知** 的完整部署与验收步骤。
+
+> **懒人捷径**：
+> - 想一键交互式完成部署：直接运行 `bash <(curl -fsSL https://raw.githubusercontent.com/Zui-admin/sub2api-watchapay-bridge/main/install.sh)`
+> - 想交给 AI Agent 全自动托管（配合爱猹收临时 Agent 凭证）：见仓库根目录 [AGENT.md](../AGENT.md) 与 `scripts/watchapay_bootstrap.py`
 
 ---
 
