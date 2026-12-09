@@ -47,6 +47,14 @@ fi
 
 USER_ID="${USER_ID:-1}"
 AMOUNT="${AMOUNT:-1.00}"
+if [[ ! "$USER_ID" =~ ^[0-9]+$ ]]; then
+  echo "Error: USER_ID must be a positive integer (got '$USER_ID')" >&2
+  exit 1
+fi
+if [[ ! "$AMOUNT" =~ ^[0-9]+(\.[0-9]{1,2})?$ ]]; then
+  echo "Error: AMOUNT must be a valid decimal amount (got '$AMOUNT')" >&2
+  exit 1
+fi
 OUT="sub2_wptest_$(date +%Y%m%d%H%M%S)"
 STATE_FILE="$ROOT_DIR/data/sandbox-order.txt"
 mkdir -p "$ROOT_DIR/data"

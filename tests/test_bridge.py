@@ -610,6 +610,36 @@ class FlowTests(unittest.TestCase):
         finally:
             store.close()
 
+    def test_expired_verify_db_transient_error_reserves_units_against_sibling_order(self):
+        """Regression: if post-notify DB verify hits a transient DB error, units
+        must stay reserved for the rest of the cycle so no sibling pending order
+        can claim them."""
+        self.lookup.add("sub2_exp1", pay_amount="10.00")
+        self.lookup.add("sub2_exp2", pay_amount="10.00")
+        self.bridge.create_order(self.mode, self._form("sub2_exp1", "10.00"))
+        self.bridge.create_order(self.mode, self._form("sub2_exp2", "10.00"))
+        self.lookup.rows["sub2_exp1"]["status"] = "EXPIRED"
+        self.lookup.rows["sub2_exp1"]["updated_at"] = "2020-01-01T00:00:00Z"
+
+        orig_order = self.lookup.order
+        calls = {"exp1": 0}
+
+        def flaky_order(oid):
+            if oid == "sub2_exp1":
+                calls["exp1"] += 1
+                if calls["exp1"] == 2:
+                    raise RuntimeError("transient PG timeout")
+            return orig_order(oid)
+
+        self.lookup.order = flaky_order
+        self.wp.set_remaining("ent_10", 10)
+        stats = self.bridge.reconcile()
+        # First expired order stays notifying; second pending order MUST NOT be notified!
+        self.assertEqual(self.store.get("sub2_exp1").status, STATUS_NOTIFYING)
+        self.assertEqual(self.store.get("sub2_exp2").status, STATUS_PENDING)
+        self.assertEqual(len(self.notifier.sent), 1)
+        self.assertEqual((stats.claimed, stats.consumed), (0, 0))
+
     def test_cancelled_order_still_notified(self):
         self.lookup.add("sub2_j", pay_amount="10.00")
         self.bridge.create_order(self.mode, self._form("sub2_j", "10.00"))

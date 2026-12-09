@@ -53,7 +53,6 @@ log = logging.getLogger("bridge.orders")
 
 LINK_REUSE_SECONDS = 600
 MAX_NOTIFY_ATTEMPTS = 30
-SUB2_GRACE_MINUTES = 5
 
 
 class BridgeError(Exception):
@@ -450,13 +449,15 @@ class Bridge:
                     # authoritative DB state before consuming WatchaPay quota!
                     verified = self._verify_sub2_credited(order.out_trade_no)
                     if verified is None:
-                        # Transient DB error: leave order in `notifying` so next cycle's
-                        # crash-recovery checks authoritative state without double-notifying.
+                        # Transient DB error: leave order in `notifying` and reserve its
+                        # units for the rest of this cycle so no sibling pending order
+                        # can claim them while next cycle's crash-recovery verifies DB state.
                         log.warning(
                             "post-notify DB verify unavailable for expired order out_trade_no=%s; deferring",
                             order.out_trade_no,
                         )
                         still_notifying.append(order)
+                        available -= units
                         pending.remove(order)
                         continue
                     if not verified:

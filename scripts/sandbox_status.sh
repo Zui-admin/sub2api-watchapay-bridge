@@ -71,13 +71,20 @@ fi
 
 if [ -n "$OUT" ]; then
   echo "==> Sub2API order $OUT"
-  docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -Atc \
-    "SELECT id, status, pay_amount, payment_trade_no, paid_at IS NOT NULL AS paid, completed_at IS NOT NULL AS completed, failed_reason FROM payment_orders WHERE out_trade_no = '$OUT';"
+  docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -v out_no="$OUT" -U "$PG_USER" -d "$PG_DB" -At <<'SQL'
+SELECT id, status, pay_amount, payment_trade_no,
+       paid_at IS NOT NULL AS paid,
+       completed_at IS NOT NULL AS completed,
+       failed_reason
+FROM payment_orders
+WHERE out_trade_no = :'out_no';
+SQL
 fi
 
 echo "==> Test user $USER_ID balance now"
-docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -Atc \
-  "SELECT id, email, balance FROM users WHERE id = $USER_ID;"
+docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -v uid="$USER_ID" -U "$PG_USER" -d "$PG_DB" -At <<'SQL'
+SELECT id, email, balance FROM users WHERE id = :'uid'::bigint;
+SQL
 
 echo "==> Recent bridge logs"
 docker logs --tail 20 "$BRIDGE_CONTAINER" 2>&1

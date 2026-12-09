@@ -213,7 +213,7 @@ sub2api-watchapay-bridge/
 │   └── watchapay.py         # 爱猹收 API 客户端（重试退避 + 支付宝二维码载荷提取）
 ├── scripts/                 # 一键部署、Sub2 联动、沙盒闭环与前端动态补丁脚本
 ├── docs/                    # 架构设计、部署手册、邮件配置、前端补丁文档与配图
-├── tests/                   # 47 项离线单元测试、HTTP 重入集成测试与补丁测试
+├── tests/                   # 48 项离线单元测试、HTTP 重入集成测试与补丁测试
 ├── Dockerfile               # 非 root、最小镜像、支持 PIP_INDEX_URL 加速构建
 ├── compose.yaml             # 生产安全加固的 Docker Compose 编排
 └── .env.example             # 完整脱敏配置模板
@@ -223,7 +223,7 @@ sub2api-watchapay-bridge/
 
 ## 本地运行测试
 
-无需连接数据库或公网，直接运行全部 47 项单元与本地 HTTP 集成测试：
+无需连接数据库或公网，直接运行全部 48 项单元与本地 HTTP 集成测试：
 
 ```bash
 python -m unittest discover -s tests -v

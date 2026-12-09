@@ -132,6 +132,20 @@ def _env_bool(name: str, default: bool) -> bool:
     return default
 
 
+def _env_float(name: str, default: float, *, positive: bool = False) -> float:
+    raw = _env(name)
+    if not raw:
+        val = float(default)
+    else:
+        try:
+            val = float(raw)
+        except ValueError as exc:
+            raise ConfigError(f"invalid {name}: {raw!r}") from exc
+    if positive and val <= 0:
+        raise ConfigError(f"{name} must be > 0 (got {val})")
+    return val
+
+
 def _parse_amount_cents(raw: str) -> int:
     text = (raw or "").strip()
     if not text or text.count(".") > 1 or not text.replace(".", "", 1).isdigit():
@@ -389,20 +403,18 @@ def load_settings() -> Settings:
     if len(set(pids)) != len(pids):
         raise ConfigError("duplicate pid across modes")
 
-    expired_grace_raw = _env("SUB2_EXPIRED_GRACE_MINUTES", "0")
-    try:
-        sub2_expired_grace_minutes = float(expired_grace_raw or "0")
-    except ValueError as exc:
-        raise ConfigError(f"invalid SUB2_EXPIRED_GRACE_MINUTES: {expired_grace_raw!r}") from exc
+    sub2_expired_grace_minutes = _env_float("SUB2_EXPIRED_GRACE_MINUTES", 0.0)
+    http_timeout = _env_float("HTTP_TIMEOUT_SECONDS", 12.0, positive=True)
+    work_interval = _env_float("WORK_INTERVAL_SECONDS", 8.0, positive=True)
+    order_ttl_hours = _env_float("ORDER_TTL_HOURS", 24.0, positive=True)
 
-    http_timeout = float(_env("HTTP_TIMEOUT_SECONDS", "12") or 12)
     settings = Settings(
         modes=modes,
         sub2_dsn=_env("SUB2_DSN"),
         sub2_notify_url=_env("SUB2_NOTIFY_URL", "http://sub2api:8080/api/v1/payment/webhook/easypay"),
         sqlite_path=_env("BRIDGE_DATABASE", "/data/bridge.sqlite3"),
-        work_interval=float(_env("WORK_INTERVAL_SECONDS", "8") or 8),
-        order_ttl_hours=float(_env("ORDER_TTL_HOURS", "24") or 24),
+        work_interval=work_interval,
+        order_ttl_hours=order_ttl_hours,
         http_timeout=http_timeout,
         admin_token=_env("ADMIN_TOKEN"),
         user_id_prefix=_env("USER_ID_PREFIX", "sub2"),
@@ -412,8 +424,6 @@ def load_settings() -> Settings:
     )
     if not settings.sub2_dsn:
         raise ConfigError("SUB2_DSN is required (read-only lookup of sub2 payment orders)")
-    if settings.work_interval <= 0:
-        raise ConfigError("WORK_INTERVAL_SECONDS must be > 0")
     return settings
 
 

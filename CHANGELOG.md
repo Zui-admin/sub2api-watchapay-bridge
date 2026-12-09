@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.2] - 2026-12-09
+
+Code audit hardening, subtle concurrency race fix, CI Node 24 upgrade, and visual polish.
+
+### Fixed & Hardened
+- **Reserve Units on Transient Post-Verify DB Error (`bridge/orders.py`)**: When an expired-order recovery callback returns `success` but the post-callback DB verification encounters a transient DB failure (`verified is None`), the bridge now immediately deducts `available -= units` for the remainder of that cycle so no sibling pending order of the same user can claim those in-flight units; added regression test (48 tests total).
+- **Removed Dead Constant (`bridge/orders.py`)**: Removed unused `SUB2_GRACE_MINUTES` constant left over from v2.0.0.
+- **Typed Config Validation (`bridge/config.py`)**: Numeric env vars (`WORK_INTERVAL_SECONDS`, `ORDER_TTL_HOURS`, `HTTP_TIMEOUT_SECONDS`, `SUB2_EXPIRED_GRACE_MINUTES`) now validate cleanly via `_env_float` and raise `ConfigError`.
+- **SQLite Parent Dir Auto-Creation (`bridge/store.py`)**: Automatically creates parent directories for non-memory SQLite paths for smoother non-Docker runs.
+- **Parameterized Shell Queries (`scripts/*.sh`)**: Hardened `init_postgres_role.sh`, `sandbox_new_order.sh`, and `sandbox_status.sh` with `psql -v` parameterization and strict numeric input guards.
+- **GitHub Actions CI (`.github/workflows/ci.yml`)**: Upgraded to `actions/checkout@v7` and `actions/setup-python@v7` (eliminating Node 20 deprecation warnings) and added CLI `--version` smoke check.
+- **Visual & Docs Polish**: Upgraded `docs/images/banner.png` to 3D frosted-glass hero design, synced `docs/images/architecture.png` with Sub2API v0.2.28+ expired recovery, and documented all env vars in `.env.example`.
+
 ## [2.0.1] - 2026-12-09
 
 Verified compatibility with **Sub2API v0.2.28** and added automatic expired-order recovery with post-callback database double-verification.

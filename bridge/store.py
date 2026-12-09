@@ -17,6 +17,7 @@ HTTP 200 (moving the row to ``consumed``).
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import threading
 import time
@@ -92,6 +93,10 @@ _COLUMNS = (
 class Store:
     def __init__(self, path: str) -> None:
         self._lock = threading.Lock()
+        if path and path != ":memory:":
+            parent = os.path.dirname(os.path.abspath(path))
+            if parent:
+                os.makedirs(parent, exist_ok=True)
         self._conn = sqlite3.connect(path, check_same_thread=False, timeout=15)
         self._conn.row_factory = sqlite3.Row
         with self._lock:

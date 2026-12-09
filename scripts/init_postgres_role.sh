@@ -75,6 +75,8 @@ SELECT format('GRANT SELECT ON TABLE payment_orders TO %I', :'role_name')
 SQL
 
 echo "==> Verifying least-privilege grants (expected: t|f)"
-docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -Atc \
-  "SELECT has_table_privilege('$ROLE_NAME', 'payment_orders', 'SELECT'), has_table_privilege('$ROLE_NAME', 'users', 'SELECT');"
+docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -v role_name="$ROLE_NAME" -U "$PG_USER" -d "$PG_DB" -At <<'SQL'
+SELECT has_table_privilege(:'role_name', 'payment_orders', 'SELECT'),
+       has_table_privilege(:'role_name', 'users', 'SELECT');
+SQL
 echo "Done."
