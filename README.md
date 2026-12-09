@@ -4,18 +4,29 @@
 
 <p align="center">
   <a href="https://github.com/Zui-admin/sub2api-watchapay-bridge/actions/workflows/ci.yml"><img src="https://github.com/Zui-admin/sub2api-watchapay-bridge/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/%E6%89%8B%E7%BB%AD%E8%B4%B9-%E4%BD%8E%E8%87%B3%200.6%25-10B981" alt="手续费低至 0.6%" />
+  <img src="https://img.shields.io/badge/%E8%B5%84%E9%87%91%E7%BB%93%E7%AE%97-T%2B0%20%E5%AE%9E%E6%97%B6%E5%88%B0%E8%B4%A6-F59E0B" alt="T+0 实时到账" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white" alt="Python 3.11 | 3.12" />
   <img src="https://img.shields.io/badge/Sub2API-v0.2.25%2B%20%7C%20v0.2.28%2B%20Verified-4F46E5" alt="Sub2API v0.2.25+ / v0.2.28+ Verified" />
-  <img src="https://img.shields.io/badge/Protocol-EasyPay%20%E2%86%94%20WatchaPay-059669" alt="EasyPay to WatchaPay" />
   <img src="https://img.shields.io/badge/Docker-ReadOnly%20Hardened-2496ED?logo=docker&logoColor=white" alt="Docker Hardened" />
 </p>
 
 # sub2api-watchapay-bridge
 
-**Sub2API ↔ 爱猹收 (WatchaPay) 易支付协议桥接服务与异步管理员邮件通知系统。**
+**Sub2API 爱猹收支付桥接服务与异步收款邮件通知（手续费低至 0.6%，资金 T+0 实时到账）。**
 
-通过一个轻量、零侵入的 Docker Sidecar 容器，将 [爱猹收 (WatchaPay)](https://pay.watcha.cn/) 的权益额度支付能力无缝适配为 **Sub2API 原生 EasyPay（彩虹易支付）协议**——**无需修改 Sub2API 一行后端源码**，即可实现固定档位支付宝扫码自动充值、防双花幂等核销、以及异步 HTML 收款邮件与孤儿订单告警。
+通过一个轻量、零侵入的 Docker Sidecar 容器，将 [爱猹收 (WatchaPay)](https://pay.watcha.cn/) 的正规支付宝收款能力无缝适配为 **Sub2API 原生 EasyPay（彩虹易支付）协议**。无需修改 Sub2API 一行后端源码，即可实现固定档位支付宝扫码自动充值、防双花幂等核销、过期订单自动补单以及异步 HTML 收款邮件与孤儿订单告警。
+
+---
+
+## 关于爱猹收（WatchaPay）
+
+[爱猹收（pay.watcha.cn）](https://pay.watcha.cn/) 是由国内知名 AI 应用社区 **观猹（Watcha.cn）** 联合 **支付宝 AI 支付** 推出的正规独立开发者与 AI 应用收款变现平台：
+
+- **正规公司合规运营**：依托观猹与支付宝官方生态直连正规支付宝收款通道，账务清晰可查，远离高风险三方代收或跑路发卡平台。
+- **低费率与快速结算**：手续费低至 **0.6%**，支持资金 **T+0 实时到账**（具体费率与结算周期以爱猹收及支付宝官方最新规则为准）。
+- **个人开发者友好**：面向独立开发者、个人站长与一人公司，无需繁琐的企业支付网关资质对接，即可快速为 Sub2API 站点开通稳定的支付宝扫码自动充值。
 
 ---
 
