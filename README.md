@@ -6,7 +6,7 @@
   <a href="https://github.com/Zui-admin/sub2api-watchapay-bridge/actions/workflows/ci.yml"><img src="https://github.com/Zui-admin/sub2api-watchapay-bridge/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white" alt="Python 3.11 | 3.12" />
-  <img src="https://img.shields.io/badge/Sub2API-v0.2.25%2B-4F46E5" alt="Sub2API v0.2.25+" />
+  <img src="https://img.shields.io/badge/Sub2API-v0.2.25%2B%20%7C%20v0.2.28%2B%20Verified-4F46E5" alt="Sub2API v0.2.25+ / v0.2.28+ Verified" />
   <img src="https://img.shields.io/badge/Protocol-EasyPay%20%E2%86%94%20WatchaPay-059669" alt="EasyPay to WatchaPay" />
   <img src="https://img.shields.io/badge/Docker-ReadOnly%20Hardened-2496ED?logo=docker&logoColor=white" alt="Docker Hardened" />
 </p>
@@ -25,6 +25,7 @@
 - **Plan B 一档一 SKU（推荐）**：每个固定充值金额绑定独立的爱猹收 Quota 权益 ID，买家在支付宝端无法错选档位；同时向下兼容旧版 Plan A 共享多档位 SKU。
 - **资金安全闭环 & 防双花状态机**：
   - 完美兼容 Sub2API v0.2.25+ `ConfirmNotification` 同步回查（先落盘 `notifying` 再发回调，避免死锁）。
+  - **支持 Sub2API v0.2.28+ 过期订单自动补单恢复**：默认开启 `SUB2_EXPIRED_GRACE_MINUTES=0`，在轮询窗口内买家即使在订单过期后才扫码付款也能自动补单入账；同时在回调后**强制二次回查数据库**确认 `PAID/COMPLETED` 才核销爱猹收额度，兼容旧版 Sub2API（`< 0.2.28`）绝不误扣。
   - 严格锁定未核销预留额度，即使爱猹收 `consume` 临时网络抖动也绝不会重复给其他订单入账。
   - 进程崩溃重启自动从 `notifying` 校正恢复，支持单飞对账锁防止并发重入。
 - **异步 SMTP 管理员邮件通知**：
@@ -201,7 +202,7 @@ sub2api-watchapay-bridge/
 │   └── watchapay.py         # 爱猹收 API 客户端（重试退避 + 支付宝二维码载荷提取）
 ├── scripts/                 # 一键部署、Sub2 联动、沙盒闭环与前端动态补丁脚本
 ├── docs/                    # 架构设计、部署手册、邮件配置、前端补丁文档与配图
-├── tests/                   # 45 项离线单元测试、HTTP 重入集成测试与补丁测试
+├── tests/                   # 47 项离线单元测试、HTTP 重入集成测试与补丁测试
 ├── Dockerfile               # 非 root、最小镜像、支持 PIP_INDEX_URL 加速构建
 ├── compose.yaml             # 生产安全加固的 Docker Compose 编排
 └── .env.example             # 完整脱敏配置模板
@@ -211,7 +212,7 @@ sub2api-watchapay-bridge/
 
 ## 本地运行测试
 
-无需连接数据库或公网，直接运行全部 45 项单元与本地 HTTP 集成测试：
+无需连接数据库或公网，直接运行全部 47 项单元与本地 HTTP 集成测试：
 
 ```bash
 python -m unittest discover -s tests -v
@@ -237,7 +238,8 @@ EasyPay 协议的 `/mapi.php` 请求参数里不包含用户的稳定 `user_id`�
 <details>
 <summary><b>3. 如果买家在 Sub2API 订单过期后才扫码付款怎么办？</b></summary>
 
-Sub2API 会拒绝已过期订单（超过 5 分钟宽限期）的入账回调。此时桥接**不会**错误消耗买家的爱猹收额度，而是将其记录到 `orphans` 列表，并自动向管理员发送一封 **未归属已付额度告警邮件**（已去重），方便管理员核查后手动补单或协助退款。
+- **Sub2API v0.2.28+**：上游已移除 5 分钟过期限制。本桥接（`v2.0.1+`，默认 `SUB2_EXPIRED_GRACE_MINUTES=0`）会在 `ORDER_TTL_HOURS`（默认 24 小时）内照常发起 EasyPay 回调，并在收到 `success` 后**二次回查数据库确认订单已变为 `PAID/COMPLETED`**，确认无误后再核销爱猹收额度，实现晚付款全自动补单入账！
+- **Sub2API v0.2.25～v0.2.27（旧版）**：旧版 Sub2API 会忽略超时过期订单的回调。桥接的回调后数据库核验会立刻识别出订单仍为 `EXPIRED`，**不会**错误消耗买家的爱猹收额度，而是将其记录到 `orphans` 并自动向管理员发送去重的**未归属已付额度告警邮件**，方便人工处理。
 </details>
 
 <details>

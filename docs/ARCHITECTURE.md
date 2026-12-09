@@ -76,9 +76,12 @@ Sub2API 收到 EasyPay Webhook 后，不会盲信签名，而是**同步反向�
 - 因此即使买家立刻又创建一笔未付款的 10 元订单，此时 `available = 10 - 10 = 0`，**绝不会**被误认领！
 - 同时，`notified` 订单**永远不会被 `ORDER_TTL_HOURS` 过期窗口清理**，会持续以固定幂等键 `wp-<out_trade_no>` 重试 `consume`，直到拿到爱猹收 HTTP 200 才进入终态 `consumed`。
 
-### 3.3 单飞对账锁（Single-Flight Lock）
+### 3.3 单飞对账锁与 Sub2API v0.2.28+ 过期订单自动补单核验
 
-后台定时轮询线程与手动运维接口 `POST /admin/reconcile` 共享同一把 `threading.Lock`，确保任意时刻最多只有一轮对账在执行，消除并发竞态。
+- **单飞对账锁（Single-Flight Lock）**：后台定时轮询线程与手动运维接口 `POST /admin/reconcile` 共享同一把 `threading.Lock`，确保任意时刻最多只有一轮对账在执行，消除并发竞态。
+- **过期订单晚付款自动补单（`v2.0.1+`）**：Sub2API `v0.2.28`（PR #9258）移除了过期订单 5 分钟补单窗口，允许验签通过的晚到回调直接将 `EXPIRED` 订单恢复为 `PAID/COMPLETED`。本桥接默认 `SUB2_EXPIRED_GRACE_MINUTES=0`，并在对 `EXPIRED` 订单发完回调后**强制执行一次数据库状态回查（`_verify_sub2_credited`）**：
+  - 数据库确认为 `PAID / RECHARGING / COMPLETED` → 安全推进至 `notified` 并核销爱猹收额度；
+  - 数据库仍为 `EXPIRED`（常见于未升级的旧版 Sub2API `< 0.2.28`）→ 拒绝核销爱猹收额度，标记 `unmatched` 并发送孤儿额度告警邮件，保护买家资金零损失。
 
 ### 3.4 状态机全图
 

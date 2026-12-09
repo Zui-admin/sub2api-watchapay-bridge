@@ -415,7 +415,7 @@ class Bridge:
                 self.store.set_status(order.out_trade_no, STATUS_UNMATCHED, note="sub2 订单已不可入账")
                 pending.remove(order)
                 continue
-            if decision == "notify":
+            if decision in ("notify", "notify_expired"):
                 # Mark notifying BEFORE sending the webhook so Sub2API's
                 # synchronous api.php?act=order check confirms TRADE_SUCCESS.
                 self.store.set_status(order.out_trade_no, STATUS_NOTIFYING)
@@ -442,6 +442,36 @@ class Bridge:
                     log.warning("notify failed out_trade_no=%s detail=%s", order.out_trade_no, detail)
                     pending.remove(order)
                     continue
+
+                if decision == "notify_expired":
+                    # Sub2API v0.2.28+ (PR #9258) recovers EXPIRED orders synchronously
+                    # to PAID/COMPLETED before returning "success", whereas older Sub2API
+                    # (< 0.2.28) may return "success" without crediting. Always verify
+                    # authoritative DB state before consuming WatchaPay quota!
+                    verified = self._verify_sub2_credited(order.out_trade_no)
+                    if verified is None:
+                        # Transient DB error: leave order in `notifying` so next cycle's
+                        # crash-recovery checks authoritative state without double-notifying.
+                        log.warning(
+                            "post-notify DB verify unavailable for expired order out_trade_no=%s; deferring",
+                            order.out_trade_no,
+                        )
+                        still_notifying.append(order)
+                        pending.remove(order)
+                        continue
+                    if not verified:
+                        self.store.set_status(
+                            order.out_trade_no,
+                            STATUS_UNMATCHED,
+                            note="sub2 未补单过期订单（请升级 Sub2API >= 0.2.28）",
+                        )
+                        log.warning(
+                            "expired order not recovered by sub2 out_trade_no=%s; keeping watchapay quota intact",
+                            order.out_trade_no,
+                        )
+                        pending.remove(order)
+                        continue
+                    log.info("expired sub2 order recovered and verified out_trade_no=%s", order.out_trade_no)
 
             self.store.set_status(order.out_trade_no, STATUS_NOTIFIED, note="")
             pending.remove(order)
@@ -549,12 +579,29 @@ class Bridge:
         if status in ("PAID", "RECHARGING", "COMPLETED"):
             return "already_paid", row
         if status == STATUS_EXPIRED.upper():
+            grace = self.settings.sub2_expired_grace_minutes
+            if grace <= 0:
+                # Sub2API v0.2.28+ recovers EXPIRED orders regardless of expiry age.
+                # Post-callback DB verification protects legacy Sub2API (< 0.2.28).
+                return "notify_expired", row
             updated_ts = _parse_timestamp(row.get("updated_at"))
             age_minutes = (self.clock() - updated_ts) / 60 if updated_ts is not None else 1e9
-            if age_minutes <= SUB2_GRACE_MINUTES:
-                return "notify", row
+            if age_minutes <= grace:
+                return "notify_expired", row
             return "unmatched", row
         return "skip", row
+
+    def _verify_sub2_credited(self, out_trade_no: str) -> bool | None:
+        """Verify Sub2API DB actually transitioned an expired order to a paid state."""
+        try:
+            row = self.lookup.order(out_trade_no)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("post-notify sub2 verify lookup failed out_trade_no=%s error=%s", out_trade_no, exc)
+            return None
+        if not row:
+            return False
+        status = str(row.get("status") or "").upper()
+        return status in ("PAID", "RECHARGING", "COMPLETED")
 
     def _notify_admin_payment(
         self,

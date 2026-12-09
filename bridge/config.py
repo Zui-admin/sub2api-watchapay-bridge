@@ -250,6 +250,7 @@ class Settings:
     user_id_prefix: str
     admin_mail: AdminMailConfig = field(default_factory=AdminMailConfig)
     sub2_force_notify_url: bool = False
+    sub2_expired_grace_minutes: float = 0.0
 
     def mode_by_pid(self, pid: str) -> Mode | None:
         for mode in self.modes.values():
@@ -388,6 +389,12 @@ def load_settings() -> Settings:
     if len(set(pids)) != len(pids):
         raise ConfigError("duplicate pid across modes")
 
+    expired_grace_raw = _env("SUB2_EXPIRED_GRACE_MINUTES", "0")
+    try:
+        sub2_expired_grace_minutes = float(expired_grace_raw or "0")
+    except ValueError as exc:
+        raise ConfigError(f"invalid SUB2_EXPIRED_GRACE_MINUTES: {expired_grace_raw!r}") from exc
+
     http_timeout = float(_env("HTTP_TIMEOUT_SECONDS", "12") or 12)
     settings = Settings(
         modes=modes,
@@ -401,6 +408,7 @@ def load_settings() -> Settings:
         user_id_prefix=_env("USER_ID_PREFIX", "sub2"),
         admin_mail=_load_admin_mail(http_timeout),
         sub2_force_notify_url=_env_bool("SUB2_FORCE_NOTIFY_URL", False),
+        sub2_expired_grace_minutes=sub2_expired_grace_minutes,
     )
     if not settings.sub2_dsn:
         raise ConfigError("SUB2_DSN is required (read-only lookup of sub2 payment orders)")
@@ -415,6 +423,7 @@ def dumps_public(settings: Settings) -> str:
             "modes": {name: mode.public() for name, mode in settings.modes.items()},
             "sub2_notify_url": settings.sub2_notify_url,
             "sub2_force_notify_url": settings.sub2_force_notify_url,
+            "sub2_expired_grace_minutes": settings.sub2_expired_grace_minutes,
             "work_interval_seconds": settings.work_interval,
             "order_ttl_hours": settings.order_ttl_hours,
             "user_id_prefix": settings.user_id_prefix,

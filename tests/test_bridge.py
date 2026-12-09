@@ -358,7 +358,7 @@ class FakeAdminMailer:
         return "[Sub2API 通知测试] 管理员收款邮件通知已启用", "test body"
 
 
-def make_settings(tmpdir, mode=None, modes=None, admin_mail=None, force_notify_url=False):
+def make_settings(tmpdir, mode=None, modes=None, admin_mail=None, force_notify_url=False, expired_grace_minutes=0.0):
     return Settings(
         modes=modes if modes is not None else {"sandbox": mode or make_mode()},
         sub2_dsn="postgresql://ignored",
@@ -371,6 +371,7 @@ def make_settings(tmpdir, mode=None, modes=None, admin_mail=None, force_notify_u
         user_id_prefix="sub2",
         admin_mail=admin_mail or AdminMailConfig(),
         sub2_force_notify_url=force_notify_url,
+        sub2_expired_grace_minutes=expired_grace_minutes,
     )
 
 
@@ -551,20 +552,63 @@ class FlowTests(unittest.TestCase):
         with self.assertRaises(BridgeError):
             self.bridge.create_order(self.mode, self._form("sub2_c", "50.00"))
 
-    def test_expired_sub2_order_records_orphan_and_surfaces_in_status(self):
+    def test_expired_sub2_order_swallowed_by_legacy_sub2_records_orphan_without_consuming(self):
+        """Legacy Sub2API (< 0.2.28) returns 'success' without crediting expired orders.
+        Post-callback DB check must detect status is still EXPIRED and keep quota intact."""
         self.lookup.add("sub2_i", pay_amount="10.00")
         self.bridge.create_order(self.mode, self._form("sub2_i", "10.00"))
         self.lookup.rows["sub2_i"]["status"] = "EXPIRED"
         self.lookup.rows["sub2_i"]["updated_at"] = "2020-01-01T00:00:00Z"
         self.wp.set_remaining("ent_10", 10)
-        self.bridge.reconcile()
+        stats = self.bridge.reconcile()
+        self.assertEqual((stats.claimed, stats.consumed), (0, 0))
         self.assertEqual(self.store.get("sub2_i").status, "unmatched")
         self.assertEqual(self.wp.get_remaining("ent_10"), 10)
-        self.assertEqual(self.notifier.sent, [])
+        self.assertEqual(len(self.notifier.sent), 1)
         status = self.bridge.status()
         self.assertEqual(len(status["orphans"]), 1)
         self.assertEqual(status["orphans"][0]["leftover_units"], 10)
         self.assertEqual(status["summary"].get("unmatched"), 1)
+
+    def test_expired_sub2_order_recovered_on_sub2_0228_and_verified_in_db(self):
+        """Sub2API v0.2.28+ (PR #9258) recovers EXPIRED orders to PAID/COMPLETED on verified webhook."""
+        self.lookup.add("sub2_rec", pay_amount="10.00")
+        self.bridge.create_order(self.mode, self._form("sub2_rec", "10.00"))
+        self.lookup.rows["sub2_rec"]["status"] = "EXPIRED"
+        self.lookup.rows["sub2_rec"]["updated_at"] = "2020-01-01T00:00:00Z"
+
+        def sub2_0228_webhook(url, params, pkey):
+            self.lookup.rows[params["out_trade_no"]]["status"] = "COMPLETED"
+            return True, "success"
+
+        self.notifier.on_notify = sub2_0228_webhook
+        self.wp.set_remaining("ent_10", 10)
+        stats = self.bridge.reconcile()
+        self.assertEqual((stats.claimed, stats.consumed, stats.errors), (1, 1, 0))
+        self.assertEqual(self.store.get("sub2_rec").status, STATUS_CONSUMED)
+        self.assertEqual(self.wp.get_remaining("ent_10"), 0)
+
+    def test_expired_grace_minutes_positive_enforces_strict_precheck(self):
+        tmp = tempfile.mkdtemp()
+        settings = make_settings(tmp, mode=make_plan_b_mode(), expired_grace_minutes=5.0)
+        store = Store(settings.sqlite_path)
+        try:
+            lookup = FakeLookup()
+            notifier = FakeNotifier()
+            wp = FakeWatchapay()
+            bridge = Bridge(settings, store, watchapay=wp, lookup=lookup, notifier=notifier)
+            mode = settings.modes["sandbox"]
+            lookup.add("sub2_strict", pay_amount="10.00")
+            bridge.create_order(mode, self._form("sub2_strict", "10.00"))
+            lookup.rows["sub2_strict"]["status"] = "EXPIRED"
+            lookup.rows["sub2_strict"]["updated_at"] = "2020-01-01T00:00:00Z"
+            wp.set_remaining("ent_10", 10)
+            bridge.reconcile()
+            self.assertEqual(store.get("sub2_strict").status, "unmatched")
+            self.assertEqual(notifier.sent, [])
+            self.assertEqual(wp.get_remaining("ent_10"), 10)
+        finally:
+            store.close()
 
     def test_cancelled_order_still_notified(self):
         self.lookup.add("sub2_j", pay_amount="10.00")

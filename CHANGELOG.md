@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.1] - 2026-12-09
+
+Verified compatibility with **Sub2API v0.2.28** and added automatic expired-order recovery with post-callback database double-verification.
+
+### Added
+- **Sub2API v0.2.28+ Expired Order Auto-Recovery (`SUB2_EXPIRED_GRACE_MINUTES`)**:
+  - Defaults to `0` (unlimited recovery within `ORDER_TTL_HOURS`), aligning with Sub2API v0.2.28 (PR #9258) which recovers `EXPIRED` orders on verified EasyPay callbacks regardless of expiry age.
+  - **Mandatory Post-Callback DB Verification (`_verify_sub2_credited`)**: After receiving `"success"` on an `EXPIRED` order callback, the bridge re-queries Sub2API PostgreSQL to verify the order actually moved to `PAID`/`RECHARGING`/`COMPLETED` before consuming WatchaPay quota. On legacy Sub2API (`< 0.2.28`) that swallows expired callbacks without crediting, quota stays intact and triggers an orphan alert instead.
+  - Supports setting a positive `SUB2_EXPIRED_GRACE_MINUTES` (e.g. `5`) if strict pre-check gating is preferred.
+- Added regression unit tests covering v0.2.28+ expired recovery, legacy Sub2API swallowed-callback protection, and strict pre-check gating (47 tests total).
+
 ## [2.0.0] - 2026-12-09
 
 Open-source release with security hardening, operational upgrades, and enhanced email notifications.
